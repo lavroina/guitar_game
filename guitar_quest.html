@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Guitar Repair Quest</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root { --primary: #ff9f43; --secondary: #2f3542; --bg: #f1f2f6; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: var(--bg); display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* СТАРТОВЫЙ ЭКРАН */
+        #start-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg); z-index: 100;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+        
+        .start-content {
+            position: relative; z-index: 2;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 30px; border-radius: 20px;
+            text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 80%; max-width: 400px;
+        }
+        .start-title { font-size: 24px; font-weight: bold; color: var(--secondary); margin-bottom: 15px; }
+        .start-text { font-size: 16px; color: #57606f; margin-bottom: 25px; line-height: 1.5; }
+
+        /* Бегающие коты */
+        .animated-cat { 
+            position: absolute; 
+            height: 160px; 
+            width: auto; 
+            z-index: 1; 
+            opacity: 0.7; 
+            will-change: left;
+        }
+
+        @keyframes moveRight { from { left: -250px; } to { left: 100%; } }
+        @keyframes moveLeft { from { left: 100%; } to { left: -250px; } }
+
+        .cat-go-right { animation: moveRight 18s linear infinite; }
+        .cat-go-left { animation: moveLeft 18s linear infinite; }
+
+        /* ИГРОВОЙ ЭКРАН */
+        .progress-container { padding: 20px 20px 10px; background: white; display: none; }
+        .progress-label { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--secondary); font-weight: bold; font-size: 14px; }
+        .progress-bar-bg { background: #dfe4ea; height: 12px; border-radius: 6px; overflow: hidden; }
+        #progress-bar-fill { height: 100%; background: linear-gradient(90deg, #f6b93b, var(--primary)); width: 20%; transition: width 0.4s ease; }
+
+        #game-content { flex: 1; display: none; flex-direction: column; align-items: center; padding: 20px; overflow-y: auto; z-index: 10; }
+        
+        .cat-image-container { 
+            width: 100%; 
+            height: 250px; 
+            border-radius: 16px; 
+            overflow: hidden; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1); 
+            margin-bottom: 20px; 
+            background: white; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+        #cat-image { 
+            max-width: 100%; 
+            max-height: 100%; 
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+
+        #question-text { font-size: 18px; color: var(--secondary); text-align: center; line-height: 1.4; margin-bottom: 20px; font-weight: 600; }
+        
+        .buttons-container { display: flex; flex-direction: column; width: 100%; gap: 10px; }
+        .btn-choice { background: white; border: 2px solid #dfe4ea; color: var(--secondary); padding: 16px; border-radius: 12px; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; }
+        .btn-choice:active { background: var(--primary); border-color: var(--primary); color: white; transform: scale(0.98); }
+        .btn-icon { margin-right: 12px; font-size: 20px; }
+
+        /* ФИНАЛЬНЫЙ ЭКРАН */
+        #final-screen { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 25px; background: white; text-align: center; z-index: 10; overflow-y: auto; }
+        .final-cat-image { width: 100%; max-width: 250px; height: auto; border-radius: 16px; margin-bottom: 20px; object-fit: contain; }
+        .final-title { font-size: 24px; font-weight: bold; color: #27ae60; margin-bottom: 15px; text-transform: uppercase; }
+        .final-text { font-size: 16px; line-height: 1.5; color: var(--secondary); margin-bottom: 20px; }
+        .gift-box-dashed { border: 2px dashed var(--primary); padding: 20px; border-radius: 15px; margin-bottom: 30px; background: #fff; }
+        .gift-text { font-weight: bold; color: var(--secondary); line-height: 1.4; }
+        .btn-main { background: var(--primary); color: white; border: none; padding: 18px 30px; border-radius: 12px; font-size: 18px; font-weight: bold; width: 100%; cursor: pointer; box-shadow: 0 4px 10px rgba(255, 159, 67, 0.3); }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <div class="start-content">
+            <h1 class="start-title">Офис бригады «Кусь!» 🏗️</h1>
+            <p class="start-text">Срочный вызов! Объект "Гитара" требует немедленного вмешательства. Прораб ждёт команд.</p>
+            <button class="btn-main" onclick="startGame()">🚀 Помочь своим подданным</button>
+        </div>
+    </div>
+
+    <div class="progress-container" id="progress-wrap">
+        <div class="progress-label"><span>Статус ремонта:</span><span id="progress-text">20%</span></div>
+        <div class="progress-bar-bg"><div id="progress-bar-fill"></div></div>
+    </div>
+
+    <div id="game-content">
+        <div class="cat-image-container"><img id="cat-image" src="cat_stroy_5.png" alt="Кот"></div>
+        <div id="question-text">Загрузка задания...</div>
+        <div class="buttons-container" id="choices-area"></div>
+    </div>
+
+    <div id="final-screen">
+        <img src="cat_stroy_1.png" alt="Кот-прораб доволен" class="final-cat-image">
+        <h1 class="final-title">ОБЪЕКТ УСПЕШНО СДАН! 🏗️✅</h1>
+        <p class="final-text">Бригада <b>«Кусь!»</b> уверена, что починила твою гитару идеально. Но после приёмки ты замечаешь, что они просто пожевали струны и уронили на неё банку тунца... 🐟🎸</p>
+        <div class="gift-box-dashed">
+            <p class="gift-text">Чтобы спасти инструмент от «профессионалов», твоя жена уже обо всем договорилась с ЛУЧШИМ гитарным мастером в Дубае! 🇦🇪</p>
+        </div>
+        <button class="btn-main" onclick="finishQuest()">📅 Выбрать день визита</button>
+    </div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    function initStartScreen() {
+        const startScreen = document.getElementById('start-screen');
+        const numberOfCats = 7; 
+        const duration = 18; 
+
+        for (let i = 0; i < numberOfCats; i++) {
+            let cat = document.createElement('img');
+            cat.className = 'animated-cat';
+            cat.style.top = (i * (90 / numberOfCats) + 5) + '%';
+            
+            let randomDelay = (Math.random() * duration).toFixed(2);
+            cat.style.animationDelay = `-${randomDelay}s`;
+
+            if (i % 2 === 0) {
+                cat.src = 'cat_stroy_2.1.png'; 
+                cat.classList.add('cat-go-right');
+            } else {
+                cat.src = 'cat_stroy_2.png'; 
+                cat.classList.add('cat-go-left');
+            }
+            startScreen.appendChild(cat);
+        }
+    }
+
+    function startGame() {
+        if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('progress-wrap').style.display = 'block';
+        document.getElementById('game-content').style.display = 'flex';
+        renderStep();
+    }
+
+    let currentStep = 0;
+    const steps = [
+        { progress: 20, img: 'cat_stroy_5.png', text: "Гитара на объекте в критическом состоянии! Что из спецсредств пускаем в дело?", choices: [{icon:"🔧",text:"Ключ на 10"},{icon:"🧵",text:"Сверхпрочная нить"},{icon:"🐟",text:"Рыба (для мотивации)"}] },
+        { progress: 40, img: 'cat_stroy_2.png', text: "Инструмент на базе. Теперь точность — наше всё. Замеряем мензуру?", choices: [{icon:"📏",text:"Кошачьим хвостом"},{icon:"📐",text:"Чисто на глаз"},{icon:"🌭",text:"Рулеткой из колбасы"}] },
+        { progress: 60, img: 'cat_stroy_3.png', text: "На корпусе следы когтей и паштета. Чем будем наводить лоск на деке?", choices: [{icon:"🧼",text:"Шампунем для котят"},{icon:"🌿",text:"Подорожником"},{icon:"🐈",text:"Шерстью соседа"}] },
+        { progress: 80, img: 'cat_stroy_4.png', text: "Струны должны звенеть, а не висеть! Тяни аккуратно...", choices: [{icon:"⚡️",text:"До характерного хруста"},{icon:"🎻",text:"Как у Паганини"},{icon:"🚜",text:"Трактором"}] },
+        // ОБНОВЛЕННЫЙ ПОСЛЕДНИЙ ШАГ: cat_stroy_6.png и "Сила мурчания"
+        { progress: 95, img: 'cat_stroy_6.png', text: "Гриф пошел винтом, а анкер заклинило. Какой инновационный метод ремонта применим?", choices: [{icon:"🔨",text:"Ударить кувалдой"},{icon:"🆗",text:"И так сойдет!"},{icon:"🐈",text:"Сила мурчания"}] }
+    ];
+
+    function renderStep() {
+        const data = steps[currentStep];
+        document.getElementById('progress-bar-fill').style.width = data.progress + '%';
+        document.getElementById('progress-text').innerText = data.progress + '%';
+        document.getElementById('cat-image').src = data.img;
+        document.getElementById('question-text').innerText = data.text;
+        const area = document.getElementById('choices-area');
+        area.innerHTML = '';
+        data.choices.forEach(c => {
+            const btn = document.createElement('div');
+            btn.className = 'btn-choice';
+            btn.innerHTML = `<span class="btn-icon">${c.icon}</span> ${c.text}`;
+            btn.onclick = nextStep;
+            area.appendChild(btn);
+        });
+    }
+
+    function nextStep() {
+        if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        currentStep++;
+        if (currentStep < steps.length) renderStep();
+        else showFinalScreen();
+    }
+
+    function showFinalScreen() {
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        document.getElementById('progress-wrap').style.display = 'none';
+        document.getElementById('game-content').style.display = 'none';
+        document.getElementById('final-screen').style.display = 'flex';
+    }
+
+    function finishQuest() {
+        tg.sendData("guitar_quest_done");
+        tg.close();
+    }
+
+    initStartScreen();
+</script>
+</body>
+</html>
